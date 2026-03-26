@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Smart Website Monitor</title>
+
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: "Segoe UI", sans-serif;
+    }
+
+    body {
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      min-height: 100vh;
+      padding: 20px;
+      color: #333;
+    }
+
+    h1 {
+      text-align: center;
+      color: white;
+      margin-bottom: 20px;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: auto;
+    }
+
+    .card {
+      background: white;
+      border-radius: 15px;
+      padding: 20px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+      margin-bottom: 20px;
+      animation: fadeIn 0.5s ease-in-out;
+    }
+
+    input {
+      padding: 12px;
+      width: 70%;
+      border-radius: 8px;
+      border: 1px solid #ccc;
+      margin-right: 10px;
+      outline: none;
+    }
+
+    button {
+      padding: 12px 18px;
+      border: none;
+      border-radius: 8px;
+      background: #667eea;
+      color: white;
+      cursor: pointer;
+      transition: 0.3s;
+    }
+
+    button:hover {
+      background: #5a67d8;
+    }
+
+    .status {
+      margin-top: 10px;
+      font-weight: bold;
+      font-size: 16px;
+    }
+
+    .major { color: #e53e3e; }
+    .minor { color: #dd6b20; }
+    .ok { color: #38a169; }
+
+    .diff {
+      margin-top: 15px;
+      padding: 15px;
+      background: #f7fafc;
+      border-radius: 10px;
+      max-height: 250px;
+      overflow: auto;
+      font-size: 13px;
+    }
+
+    .added {
+      color: #38a169;
+    }
+
+    .removed {
+      color: #e53e3e;
+    }
+
+    .history {
+      margin-top: 20px;
+    }
+
+    .history li {
+      padding: 5px;
+      border-bottom: 1px solid #eee;
+    }
+
+    @keyframes fadeIn {
+      from {opacity: 0; transform: translateY(10px);}
+      to {opacity: 1; transform: translateY(0);}
+    }
+  </style>
+</head>
+
+<body>
+
+<h1>🚨 Smart Website Change Detector</h1>
+
+<div class="container">
+
+  <div class="card">
+    <input id="url" placeholder="Enter Website URL">
+    <button onclick="startMonitoring()">Start Monitoring</button>
+
+    <p id="status" class="status"></p>
+
+    <div class="diff">
+      <h3>🔍 Changes</h3>
+      <div id="output"></div>
+    </div>
+
+    <div class="history">
+      <h3>📜 History</h3>
+      <ul id="history"></ul>
+    </div>
+  </div>
+
+</div>
+
+<script>
+let oldData = "";
+let interval;
+let historyLog = [];
+
+async function fetchData(url) {
+  let proxy = "https://corsproxy.io/?";
+  let res = await fetch(proxy + encodeURIComponent(url));
+  return await res.text();
+}
+
+function getDiff(oldText, newText) {
+  let oldLines = oldText.split("\n");
+  let newLines = newText.split("\n");
+
+  let added = 0, removed = 0;
+  let result = "";
+
+  newLines.forEach(line => {
+    if (!oldLines.includes(line)) {
+      result += `<div class="added">+ ${line}</div>`;
+      added++;
+    }
+  });
+
+  oldLines.forEach(line => {
+    if (!newLines.includes(line)) {
+      result += `<div class="removed">- ${line}</div>`;
+      removed++;
+    }
+  });
+
+  return { result, added, removed };
+}
+
+function classifyChange(total) {
+  return total < 10 ? "minor" : "major";
+}
+
+function updateHistory(text) {
+  historyLog.push(text);
+  let list = document.getElementById("history");
+  list.innerHTML = "";
+
+  historyLog.forEach(item => {
+    let li = document.createElement("li");
+    li.innerText = item;
+    list.appendChild(li);
+  });
+}
+
+function startMonitoring() {
+  let url = document.getElementById("url").value;
+
+  if (!url) {
+    alert("Enter URL");
+    return;
+  }
+
+  clearInterval(interval);
+
+  document.getElementById("status").innerText = "⏳ Monitoring started...";
+
+  interval = setInterval(async () => {
+    try {
+
+      let newData = await fetchData(url) + Math.random(); // demo mode
+
+      if (oldData === "") {
+        oldData = newData;
+        updateHistory("First version stored");
+      } else {
+        if (oldData !== newData) {
+
+          let { result, added, removed } = getDiff(oldData, newData);
+          let type = classifyChange(added + removed);
+
+          let status = document.getElementById("status");
+
+          if (type === "major") {
+            status.innerText = "🚨 Major Change Detected!";
+            status.className = "status major";
+          } else {
+            status.innerText = "⚠️ Minor Change Detected";
+            status.className = "status minor";
+          }
+
+          document.getElementById("output").innerHTML = result;
+
+          updateHistory(`${type} change (${added} added, ${removed} removed)`);
+
+          let audio = new Audio("https://www.soundjay.com/buttons/beep-01a.mp3");
+          audio.play();
+
+          oldData = newData;
+        }
+      }
+
+    } catch {
+      document.getElementById("status").innerText = "❌ Error fetching site";
+    }
+  }, 10000);
+}
+</script>
+
+</body>
+</html>
